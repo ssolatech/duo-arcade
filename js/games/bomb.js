@@ -43,6 +43,8 @@
     update(st, inp, dt) {
       st.t += dt;
       if (st.ph === 'show') {
+        // 판 사이 결과 화면에서 누른 대시는 버린다 (다음 판 시작하자마자 대시가 나가던 문제)
+        for (const p of [0, 1]) U.edge(st, inp, p, 'ac');
         if (st.t > 1.8) {
           if (Math.max(st.sc[0], st.sc[1]) >= WIN) { st.over = { w: st.sc[0] > st.sc[1] ? 0 : 1 }; return; }
           round(st, st.boom);   // 진 사람이 다음 판 폭탄을 들고 시작

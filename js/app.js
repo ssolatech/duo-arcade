@@ -381,6 +381,17 @@
     panel.append(box);
   }
 
+  // 참가자 화면: 방장이 화면을 껐을 때 (방장 쪽 게임은 멈춰 있음)
+  function awayPanel() {
+    const panel = $('#g-panel');
+    panel.innerHTML = '';
+    panel.hidden = false;
+    const box = el('div', 'pbox');
+    box.append(el('div', 'pbig', '💤'), el('h2', '', '기다리는 중'),
+      el('p', 'pdim', `${Net.peerName}님이 화면을 껐어요. 돌아오면 이어서 해요.`));
+    panel.append(box);
+  }
+
   function panelBtns(list) {
     const row = el('div', 'prow');
     for (const [label, cmd, cls] of list) {
@@ -404,6 +415,8 @@
 
   function doCommand(cmd) {
     if (!R.game) return;
+    // 다시/다음은 결과 화면에서만 받는다 (두 번 누르거나 둘이 동시에 누르면 2판으로 돌아가던 문제)
+    if ((cmd === 'again' || cmd === 'next') && R.phase !== 'over') return;
     if (cmd === 'again') startGame(R.game.id, R.game.type === 'coop' ? { stage: R.res ? R.res.stage : (R.opts.stage || 1) } : {});
     else if (cmd === 'next') startGame(R.game.id, { stage: (R.res ? R.res.stage : 1) + 1 });
     else if (cmd === 'menu') { if (online()) Net.send({ t: 'menu' }); leaveGame(); }
@@ -538,6 +551,7 @@
       toast(`${Net.peerName}님이 화면을 껐어요. 돌아올 때까지 기다릴게요 💤`);
       if (R.game && !isGuest()) hostPause();
       else if (R.game && R.phase === 'pause') showPanel();
+      else if (R.game && (R.phase === 'play' || R.phase === 'cd')) awayPanel();
       return;
     }
     if (d.t === 'back') {
@@ -588,7 +602,11 @@
     if (d.t === 'start') {
       const g = Duo.find(String(d.id));
       if (!g) return;
-      R.game = g; R.st = null; R.phase = 'cd'; R.mid = d.mid | 0; R.res = null; R.lastCd = 4;
+      R.game = g; R.st = null; R.phase = 'cd'; R.mid = d.mid | 0; R.res = null; R.lastCd = 4; R.cd = 3;
+      // 방장 앱이 다시 열리면 게임 번호(mid)가 처음부터 다시 세어지므로 '이미 기록함' 표시를 지운다
+      R.recorded = -1;
+      // 지난 게임의 번개 반응 기록이 새 게임에 섞이지 않게
+      IN[1].rt = 0; IN[1].rr = 0;
       R.opts = d.opts && typeof d.opts === 'object' ? d.opts : {};
       enterGameScreen();
     } else if (d.t === 'menu') {
@@ -673,8 +691,11 @@
       }
       if (online()) {
         R.sendT -= dt;
-        if (R.sendT <= 0 || R.phase === 'over') {
-          R.sendT = 1 / 30;
+        // 끝난 순간은 바로 한 번 보내고, 결과 화면에서는 0.5초마다만 보낸다 (예전엔 매 프레임 전체 전송)
+        const overNow = R.phase === 'over' && R.overSent !== R.mid;
+        if (R.sendT <= 0 || overNow) {
+          if (overNow) R.overSent = R.mid;
+          R.sendT = R.phase === 'over' ? 0.5 : 1 / 30;
           // 보내는 양을 줄이려고 숫자를 반올림하는데, 반드시 '복사본'에만 한다.
           // (원본을 반올림하면 타이머처럼 조금씩 줄어드는 값이 매번 되돌아가서 멈춘다)
           let snap = st;

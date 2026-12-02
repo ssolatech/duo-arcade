@@ -32,6 +32,8 @@
     update(st, inp, dt) {
       st.t += dt;
       if (st.ph === 'show') {
+        // 판 사이 결과 화면에서 누른 대시는 버린다 (다음 판 시작하자마자 대시가 나가던 문제)
+        for (const p of [0, 1]) U.edge(st, inp, p, 'ac');
         for (const c of st.c) { c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.9; c.vy *= 0.9; }
         if (st.t > 1.6) {
           if (Math.max(st.sc[0], st.sc[1]) >= WIN) { st.over = { w: st.sc[0] > st.sc[1] ? 0 : 1 }; return; }
